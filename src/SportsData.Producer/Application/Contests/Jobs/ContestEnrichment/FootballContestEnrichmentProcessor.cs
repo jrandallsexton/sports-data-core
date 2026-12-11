@@ -87,6 +87,30 @@ namespace SportsData.Producer.Application.Contests.Jobs.ContestEnrichment
 
                 var contest = competition.Contest;
 
+                // The competitor rows carry the scores and decide the winner,
+                // so they must be the contest's own teams. When ESPN replaces
+                // a placeholder ("TBD") team, the replaced row can outlive the
+                // swap; finalizing against it recorded wrong scores and TBD as
+                // the winner on 12 games (2026-11-28) and graded picks on that
+                // result. Defer until the competitor documents converge; the
+                // cron sweep retries.
+                if (awayCompetitor.FranchiseSeasonId != contest.AwayTeamFranchiseSeasonId
+                    || homeCompetitor.FranchiseSeasonId != contest.HomeTeamFranchiseSeasonId)
+                {
+                    _logger.LogError(
+                        "Competitor rows do not match the contest's teams; refusing to enrich. " +
+                        "ContestName={ContestName}, AwayCompetitorFranchiseSeasonId={AwayCompetitorFranchiseSeasonId}, " +
+                        "ContestAwayFranchiseSeasonId={ContestAwayFranchiseSeasonId}, " +
+                        "HomeCompetitorFranchiseSeasonId={HomeCompetitorFranchiseSeasonId}, " +
+                        "ContestHomeFranchiseSeasonId={ContestHomeFranchiseSeasonId}",
+                        contest.Name,
+                        awayCompetitor.FranchiseSeasonId,
+                        contest.AwayTeamFranchiseSeasonId,
+                        homeCompetitor.FranchiseSeasonId,
+                        contest.HomeTeamFranchiseSeasonId);
+                    return;
+                }
+
                 if (contestAlreadyFinalized)
                 {
                     // Odds-late path: Contest finalized earlier, but ≥1

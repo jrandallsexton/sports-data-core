@@ -894,7 +894,7 @@ namespace SportsData.Producer.Tests.Unit.Application.Documents.Processors.Provid
             // A stale queued document (e.g. an old placeholder competitor
             // retried after the real teams landed) must not delete a real
             // competitor: the occupant IS one of the contest's teams, so it
-            // is left in place even though the other side is held.
+            // is not removed even though the other side is held.
             var (sut, json, competitorIdentity, _) = await CreateSutWithFixtureTeamAsync();
 
             var realHomeFranchiseSeasonId = Guid.NewGuid();

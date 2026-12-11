@@ -850,7 +850,7 @@ namespace SportsData.Producer.Tests.Unit.Application.Documents.Processors.Provid
             ours.FranchiseSeasonId.Should().Be(ownFranchiseSeasonId);
 
             var awayPlaceholder = rows.Single(x => x.Id == awayPlaceholderId);
-            awayPlaceholder.HomeAway.Should().Be("away", "the other side is replaced by its own team's document");
+            awayPlaceholder.HomeAway.Should().Be("away", "processing our side's document must not touch the other side's row; only that side's own document replaces it");
             awayPlaceholder.Order.Should().Be(1);
         }
 

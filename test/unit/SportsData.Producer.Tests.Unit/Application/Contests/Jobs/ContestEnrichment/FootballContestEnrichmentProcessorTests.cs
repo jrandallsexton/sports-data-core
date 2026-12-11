@@ -191,6 +191,36 @@ public class FootballContestEnrichmentProcessorTests : ProducerTestBase<Football
     }
 
     [Fact]
+    public async Task Process_WhenCompetitorIsNotOneOfTheContestTeams_DoesNotFinalize()
+    {
+        // 2026-11-28: a placeholder ("TBD") competitor row outlived ESPN's
+        // swap to the real team, and enrichment finalized against it,
+        // recording a wrong score and TBD as the winner. A final game whose
+        // competitor rows are not the contest's teams must not be finalized.
+        var (contestId, competitionId) = await SeedCompetitionWithStatus("STATUS_FINAL");
+
+        var placeholderFranchiseSeasonId = Guid.NewGuid();
+        var away = await FootballDataContext.CompetitionCompetitors
+            .FirstAsync(c => c.CompetitionId == competitionId && c.HomeAway == "away");
+        away.FranchiseSeasonId = placeholderFranchiseSeasonId;
+
+        FootballDataContext.CompetitionPlays.Add(
+            CreatePlay(competitionId, scoringPlay: true, awayScore: 0, homeScore: 28, period: 4, clock: 300));
+        await FootballDataContext.SaveChangesAsync();
+
+        await _sut.Process(new EnrichContestCommand(contestId, Guid.NewGuid()));
+
+        var contest = await FootballDataContext.Contests.AsNoTracking().FirstAsync(c => c.Id == contestId);
+        contest.FinalizedUtc.Should().BeNull();
+        contest.AwayScore.Should().BeNull();
+        contest.HomeScore.Should().BeNull();
+        contest.WinnerFranchiseSeasonId.Should().BeNull();
+
+        Mock.Get(Mocker.Get<IEventBus>())
+            .Verify(x => x.Publish(It.IsAny<ContestFinalized>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task Process_WhenStatusNull_ReturnsEarly()
     {
         var contestId = Guid.NewGuid();
@@ -907,7 +937,9 @@ public class FootballContestEnrichmentProcessorTests : ProducerTestBase<Football
         ShortName = "TST",
         StartDateUtc = DateTime.UtcNow,
         Sport = Sport.FootballNcaa,
-        SeasonYear = 2024
+        SeasonYear = 2024,
+        AwayTeamFranchiseSeasonId = AwayFranchiseSeasonId,
+        HomeTeamFranchiseSeasonId = HomeFranchiseSeasonId
     };
 
     private static FootballCompetitionCompetitor CreateCompetitor(

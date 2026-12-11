@@ -191,10 +191,32 @@ public abstract class EventCompetitionCompetitorDocumentProcessorBase<TDataConte
                     && x.HomeAway == desiredSide
                     && x.FranchiseSeasonId != franchiseSeasonId.Value);
 
+            var otherSide = desiredSide == "home" ? "away" : "home";
+
+            // Placeholder replacement (2026-11/12: conference championships
+            // and FCS playoff games created with ESPN "TBD"/"TBA" teams):
+            // ESPN swaps a real team into the slot, so the occupant is not a
+            // re-designated competitor but a REPLACED one. Relocating it
+            // collides with whatever holds the other side (31k Hangfire
+            // failures), the placeholder rows survive, and enrichment then
+            // finalized 12 games against them with wrong scores and winners.
+            // Remove the replaced row instead; its child rows cascade.
+            if (occupant is not null
+                && await IsReplacedCompetitorAsync(competitionId, occupant, entity, otherSide))
+            {
+                _logger.LogWarning(
+                    "Competitor replaced: removing occupant of side '{Side}' that is no longer one of the contest's teams. " +
+                    "CompetitionId={CompetitionId}, OccupantId={OccupantId}, OccupantFranchiseSeasonId={OccupantFranchiseSeasonId}, " +
+                    "NewFranchiseSeasonId={NewFranchiseSeasonId}",
+                    desiredSide, competitionId, occupant.Id, occupant.FranchiseSeasonId, franchiseSeasonId.Value);
+
+                _dataContext.CompetitionCompetitors.Remove(occupant);
+                await _dataContext.SaveChangesAsync();
+                occupant = null;
+            }
+
             if (occupant is not null)
             {
-                var otherSide = desiredSide == "home" ? "away" : "home";
-
                 // Full-swap case: OUR row currently holds the other side —
                 // park it out of the way first or the occupant's relocation
                 // collides with it. ProcessUpdate below writes the final side.
@@ -329,6 +351,49 @@ public abstract class EventCompetitionCompetitorDocumentProcessorBase<TDataConte
             "✅ SAVE_COMPLETED: SaveChangesAsync completed. All outbox messages should now be flushed to service bus. " +
             "CompetitionId={CompetitionId}",
             competitionId);
+    }
+
+    /// <summary>
+    /// True when <paramref name="occupant"/> was REPLACED by the document's
+    /// team rather than re-designated: the occupant's franchise season is
+    /// neither of the contest's teams. The contest check keeps a stale
+    /// queued document (e.g. an old TBD competitor retried after the real
+    /// teams landed) from removing a real competitor: a real occupant is
+    /// one of the contest's teams. With no contest row to compare against,
+    /// nothing is removed.
+    /// <para>
+    /// When OUR row holds the other side this is a genuine home/away swap,
+    /// so it relocates instead. Whether the other side is empty or held by
+    /// a third row does not matter otherwise: the home and away documents
+    /// are processed in parallel, so the sibling may have just removed its
+    /// own placeholder without having inserted its team yet (2026-12-06
+    /// local E2E, North Dakota at Mercer). Moving a non-contest team into
+    /// that momentarily empty side then collided with the sibling's insert.
+    /// </para>
+    /// </summary>
+    private async Task<bool> IsReplacedCompetitorAsync(
+        Guid competitionId,
+        CompetitionCompetitorBase occupant,
+        CompetitionCompetitorBase? ownCompetitor,
+        string otherSide)
+    {
+        if (ownCompetitor is not null
+            && string.Equals(ownCompetitor.HomeAway, otherSide, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var contestTeams = await (
+                from competition in _dataContext.Competitions.AsNoTracking()
+                join contest in _dataContext.Contests.AsNoTracking()
+                    on competition.ContestId equals contest.Id
+                where competition.Id == competitionId
+                select new { contest.HomeTeamFranchiseSeasonId, contest.AwayTeamFranchiseSeasonId })
+            .FirstOrDefaultAsync();
+
+        return contestTeams is not null
+            && occupant.FranchiseSeasonId != contestTeams.HomeTeamFranchiseSeasonId
+            && occupant.FranchiseSeasonId != contestTeams.AwayTeamFranchiseSeasonId;
     }
 
     private async Task ProcessNewEntity(

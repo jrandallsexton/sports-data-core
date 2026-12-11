@@ -814,5 +814,234 @@ namespace SportsData.Producer.Tests.Unit.Application.Documents.Processors.Provid
                 EventCompetitionCompetitorDocumentProcessorBase<FootballDataContext>.SwapParkingValue,
                 "only the stranded row's OWN document heals its side — the order dance must not touch it");
         }
+
+        [Fact]
+        public async Task WhenPlaceholderHoldsOurSide_AndOtherSideIsHeld_ShouldRemovePlaceholder()
+        {
+            // 2026-11/12 conference championships: the game was created with
+            // two ESPN "TBD" competitors, then ESPN swapped the real teams
+            // in. Relocating the home placeholder collided with the away
+            // placeholder on (CompetitionId, HomeAway) on every retry (31k
+            // Hangfire failures) and the placeholders survived into
+            // finalization. The occupant is not one of the contest's teams,
+            // so it was replaced, not re-designated: remove it.
+            var (sut, json, competitorIdentity, ownFranchiseSeasonId) = await CreateSutWithFixtureTeamAsync();
+
+            var realAwayFranchiseSeasonId = Guid.NewGuid();
+            var (competitionId, _) = await SeedCompetitionWithContestAsync(
+                homeFranchiseSeasonId: ownFranchiseSeasonId,
+                awayFranchiseSeasonId: realAwayFranchiseSeasonId);
+
+            var homePlaceholderId = await SeedCompetitorRowAsync(competitionId, Guid.NewGuid(), "home", 0);
+            var awayPlaceholderId = await SeedCompetitorRowAsync(competitionId, Guid.NewGuid(), "away", 1);
+
+            await sut.ProcessAsync(BuildCommand(json, competitionId, competitorIdentity.UrlHash));
+
+            var rows = await FootballDataContext.CompetitionCompetitors
+                .AsNoTracking()
+                .Where(x => x.CompetitionId == competitionId)
+                .ToListAsync();
+
+            rows.Should().NotContain(x => x.Id == homePlaceholderId, "the replaced placeholder is removed");
+
+            var ours = rows.Single(x => x.Id == competitorIdentity.CanonicalId);
+            ours.HomeAway.Should().Be("home");
+            ours.Order.Should().Be(0);
+            ours.FranchiseSeasonId.Should().Be(ownFranchiseSeasonId);
+
+            var awayPlaceholder = rows.Single(x => x.Id == awayPlaceholderId);
+            awayPlaceholder.HomeAway.Should().Be("away", "the other side is replaced by its own team's document");
+            awayPlaceholder.Order.Should().Be(1);
+        }
+
+        [Fact]
+        public async Task WhenPlaceholderHoldsOurSide_AndOtherSideIsEmpty_ShouldRemovePlaceholderNotRelocateIt()
+        {
+            // Sibling race (2026-12-06 local E2E, North Dakota at Mercer): the
+            // home and away documents run in parallel. The sibling has just
+            // removed its own placeholder but not yet inserted its team, so
+            // the other side is momentarily empty. Relocating our side's
+            // placeholder into it collided with the sibling's insert; a
+            // non-contest occupant must be removed whether or not the other
+            // side is held.
+            var (sut, json, competitorIdentity, ownFranchiseSeasonId) = await CreateSutWithFixtureTeamAsync();
+
+            var (competitionId, _) = await SeedCompetitionWithContestAsync(
+                homeFranchiseSeasonId: ownFranchiseSeasonId,
+                awayFranchiseSeasonId: Guid.NewGuid());
+
+            var homePlaceholderId = await SeedCompetitorRowAsync(competitionId, Guid.NewGuid(), "home", 0);
+
+            await sut.ProcessAsync(BuildCommand(json, competitionId, competitorIdentity.UrlHash));
+
+            var rows = await FootballDataContext.CompetitionCompetitors
+                .AsNoTracking()
+                .Where(x => x.CompetitionId == competitionId)
+                .ToListAsync();
+
+            rows.Should().NotContain(x => x.Id == homePlaceholderId, "the placeholder is removed, not moved to the empty side");
+            rows.Should().NotContain(x => x.HomeAway == "away", "the away side belongs to the sibling document's team");
+
+            var ours = rows.Single();
+            ours.Id.Should().Be(competitorIdentity.CanonicalId);
+            ours.HomeAway.Should().Be("home");
+            ours.FranchiseSeasonId.Should().Be(ownFranchiseSeasonId);
+        }
+
+        [Fact]
+        public async Task WhenOccupantIsStillAContestTeam_ShouldNotRemoveIt()
+        {
+            // A stale queued document (e.g. an old placeholder competitor
+            // retried after the real teams landed) must not delete a real
+            // competitor: the occupant IS one of the contest's teams, so it
+            // is left in place even though the other side is held.
+            var (sut, json, competitorIdentity, _) = await CreateSutWithFixtureTeamAsync();
+
+            var realHomeFranchiseSeasonId = Guid.NewGuid();
+            var realAwayFranchiseSeasonId = Guid.NewGuid();
+            var (competitionId, _) = await SeedCompetitionWithContestAsync(
+                homeFranchiseSeasonId: realHomeFranchiseSeasonId,
+                awayFranchiseSeasonId: realAwayFranchiseSeasonId);
+
+            var realHomeId = await SeedCompetitorRowAsync(competitionId, realHomeFranchiseSeasonId, "home", 0);
+            await SeedCompetitorRowAsync(competitionId, realAwayFranchiseSeasonId, "away", 1);
+
+            // InMemory cannot enforce the unique index, so the old relocation
+            // path runs to completion here; Postgres rejects it and the stale
+            // document fails without changing data. What matters is that the
+            // real competitor is never deleted.
+            await sut.ProcessAsync(BuildCommand(json, competitionId, competitorIdentity.UrlHash));
+
+            var realHome = await FootballDataContext.CompetitionCompetitors
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.Id == realHomeId);
+            realHome.Should().NotBeNull();
+            realHome!.FranchiseSeasonId.Should().Be(realHomeFranchiseSeasonId);
+        }
+
+        [Fact]
+        public async Task WhenNoContestRow_ShouldNotRemoveOccupant()
+        {
+            // Without the contest's teams there is no evidence the occupant
+            // was replaced, so nothing is removed.
+            var (sut, json, competitorIdentity, _) = await CreateSutWithFixtureTeamAsync();
+
+            var competitionId = Guid.NewGuid();
+            await FootballDataContext.Competitions.AddAsync(new FootballCompetition
+            {
+                Id = competitionId,
+                ContestId = Guid.NewGuid(),
+                Date = FixedTestNow,
+                CreatedUtc = FixedTestNow,
+                CreatedBy = Guid.NewGuid()
+            });
+            await FootballDataContext.SaveChangesAsync();
+
+            var homeOccupantId = await SeedCompetitorRowAsync(competitionId, Guid.NewGuid(), "home", 0);
+            await SeedCompetitorRowAsync(competitionId, Guid.NewGuid(), "away", 1);
+
+            await sut.ProcessAsync(BuildCommand(json, competitionId, competitorIdentity.UrlHash));
+
+            (await FootballDataContext.CompetitionCompetitors.AsNoTracking().AnyAsync(x => x.Id == homeOccupantId))
+                .Should().BeTrue();
+        }
+
+        private async Task<(FootballEventCompetitionCompetitorDocumentProcessor<FootballDataContext> Sut,
+            string Json, ExternalRefIdentity CompetitorIdentity, Guid FranchiseSeasonId)>
+            CreateSutWithFixtureTeamAsync()
+        {
+            var generator = new ExternalRefIdentityGenerator();
+            Mocker.Use<IGenerateExternalRefIdentities>(generator);
+            var sut = Mocker.CreateInstance<FootballEventCompetitionCompetitorDocumentProcessor<FootballDataContext>>();
+
+            var json = await LoadJsonTestData("EspnFootballNcaa/EspnFootballNcaaEventCompetitionCompetitor.json");
+            var dto = json.FromJson<EspnEventCompetitionCompetitorDto>();
+
+            var competitorIdentity = generator.Generate(dto!.Ref);
+            var teamIdentity = generator.Generate(dto.Team.Ref);
+
+            var franchiseSeasonId = Guid.NewGuid();
+            await FootballDataContext.FranchiseSeasons.AddAsync(new FranchiseSeason
+            {
+                Id = franchiseSeasonId,
+                Abbreviation = "TST",
+                DisplayName = "Test FS",
+                DisplayNameShort = "TFS",
+                Slug = teamIdentity.CanonicalId.ToString(),
+                Location = "Test Location",
+                Name = "Test Franchise Season",
+                ColorCodeHex = "#FFFFFF",
+                ColorCodeAltHex = "#000000",
+                IsActive = true,
+                SeasonYear = 2024,
+                FranchiseId = Guid.NewGuid(),
+                CreatedUtc = FixedTestNow,
+                CreatedBy = Guid.NewGuid(),
+                ExternalIds =
+                [
+                    new FranchiseSeasonExternalId
+                    {
+                        Id = Guid.NewGuid(),
+                        Provider = SourceDataProvider.Espn,
+                        SourceUrl = teamIdentity.CleanUrl,
+                        SourceUrlHash = teamIdentity.UrlHash,
+                        Value = teamIdentity.UrlHash
+                    }
+                ]
+            });
+            await FootballDataContext.SaveChangesAsync();
+
+            return (sut, json, competitorIdentity, franchiseSeasonId);
+        }
+
+        private async Task<(Guid CompetitionId, Guid ContestId)> SeedCompetitionWithContestAsync(
+            Guid homeFranchiseSeasonId,
+            Guid awayFranchiseSeasonId)
+        {
+            var contestId = Guid.NewGuid();
+            await FootballDataContext.Contests.AddAsync(new FootballContest
+            {
+                Id = contestId,
+                Name = "Away at Home",
+                ShortName = "AWY @ HOM",
+                StartDateUtc = FixedTestNow,
+                Sport = Sport.FootballNcaa,
+                SeasonYear = 2024,
+                HomeTeamFranchiseSeasonId = homeFranchiseSeasonId,
+                AwayTeamFranchiseSeasonId = awayFranchiseSeasonId
+            });
+
+            var competitionId = Guid.NewGuid();
+            await FootballDataContext.Competitions.AddAsync(new FootballCompetition
+            {
+                Id = competitionId,
+                ContestId = contestId,
+                Date = FixedTestNow,
+                CreatedUtc = FixedTestNow,
+                CreatedBy = Guid.NewGuid()
+            });
+            await FootballDataContext.SaveChangesAsync();
+
+            return (competitionId, contestId);
+        }
+
+        private async Task<Guid> SeedCompetitorRowAsync(
+            Guid competitionId, Guid franchiseSeasonId, string homeAway, int order)
+        {
+            var id = Guid.NewGuid();
+            await FootballDataContext.CompetitionCompetitors.AddAsync(new FootballCompetitionCompetitor
+            {
+                Id = id,
+                CompetitionId = competitionId,
+                FranchiseSeasonId = franchiseSeasonId,
+                HomeAway = homeAway,
+                Order = order,
+                Winner = false,
+                CreatedUtc = FixedTestNow,
+                CreatedBy = Guid.NewGuid()
+            });
+            await FootballDataContext.SaveChangesAsync();
+            return id;
+        }
     }
 }

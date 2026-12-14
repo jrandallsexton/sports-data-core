@@ -45,7 +45,16 @@ SELECT
   co."UnderOdds"      AS "UnderOdds"
 FROM public."Contest" c
 INNER JOIN public."Competition" comp ON comp."ContestId" = c."Id"
-LEFT JOIN public."CompetitionNote" cn ON cn."CompetitionId" = comp."Id" AND cn."Type" = 'event'
+LEFT JOIN LATERAL (
+  -- At most ONE event note per competition. A plain join returned the
+  -- contest once per note, and ESPN bowl renames left two notes on six
+  -- 2026 bowls, which failed league schedule sync on duplicate contests.
+  SELECT n."Headline"
+  FROM public."CompetitionNote" n
+  WHERE n."CompetitionId" = comp."Id" AND n."Type" = 'event'
+  ORDER BY n."CreatedUtc" DESC
+  LIMIT 1
+) cn ON TRUE
 LEFT JOIN LATERAL (
   SELECT *
   FROM public."CompetitionOdds"

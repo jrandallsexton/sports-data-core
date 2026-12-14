@@ -345,6 +345,81 @@ public class BaseballEventCompetitionDocumentProcessorTests
     }
 
     [Fact]
+    public async Task WhenReprocessed_WithRenamedNote_ReplacesTheOldNote()
+    {
+        // 2026-12 bowls: ESPN renamed sponsors ("Citrus Bowl" became "Ethos
+        // Citrus Bowl"). The update path used to add the new headline and
+        // keep the old one, and two 'event' notes made every matchup query
+        // return the contest twice.
+        var (competitionId, _, cmd) = await SetupAndBuildCommand();
+
+        var sut = Mocker.CreateInstance<BaseballEventCompetitionDocumentProcessor<BaseballDataContext>>();
+        await sut.ProcessAsync(cmd);
+
+        await sut.ProcessAsync(await BuildCommandWithNotesAsync(cmd, "Citrus Bowl"));
+        await sut.ProcessAsync(await BuildCommandWithNotesAsync(cmd, "Ethos Citrus Bowl"));
+
+        var notes = await _baseballDataContext.Set<CompetitionNote>()
+            .AsNoTracking()
+            .Where(n => n.CompetitionId == competitionId)
+            .ToListAsync();
+
+        notes.Should().ContainSingle();
+        notes[0].Headline.Should().Be("Ethos Citrus Bowl");
+    }
+
+    [Fact]
+    public async Task WhenReprocessed_WithNoNotes_KeepsTheExistingNotes()
+    {
+        // An empty notes array is not "ESPN removed every note": a payload
+        // that momentarily omits notes must not wipe them.
+        var (competitionId, _, cmd) = await SetupAndBuildCommand();
+
+        var sut = Mocker.CreateInstance<BaseballEventCompetitionDocumentProcessor<BaseballDataContext>>();
+        await sut.ProcessAsync(cmd);
+
+        await sut.ProcessAsync(await BuildCommandWithNotesAsync(cmd, "Citrus Bowl"));
+        await sut.ProcessAsync(await BuildCommandWithNotesAsync(cmd));
+
+        var notes = await _baseballDataContext.Set<CompetitionNote>()
+            .AsNoTracking()
+            .Where(n => n.CompetitionId == competitionId)
+            .ToListAsync();
+
+        notes.Should().ContainSingle();
+        notes[0].Headline.Should().Be("Citrus Bowl");
+    }
+
+    private async Task<ProcessDocumentCommand> BuildCommandWithNotesAsync(
+        ProcessDocumentCommand template,
+        params string[] eventHeadlines)
+    {
+        var json = await LoadJsonTestData("EspnBaseballMlb/EventCompetition.json");
+        var dto = json.FromJson<EspnBaseballEventCompetitionDto>()!;
+        dto.Notes.Clear();
+        foreach (var headline in eventHeadlines)
+        {
+            dto.Notes.Add(new SportsData.Core.Infrastructure.DataSources.Espn.Dtos.Common.EspnEventCompetitionNoteDto
+            {
+                Type = "event",
+                Headline = headline
+            });
+        }
+
+        return Fixture.Build<ProcessDocumentCommand>()
+            .With(x => x.ParentId, template.ParentId)
+            .With(x => x.SeasonYear, template.SeasonYear)
+            .With(x => x.SourceDataProvider, template.SourceDataProvider)
+            .With(x => x.Sport, template.Sport)
+            .With(x => x.DocumentType, template.DocumentType)
+            .With(x => x.Document, dto.ToJson())
+            .With(x => x.UrlHash, template.UrlHash)
+            .With(x => x.IncludeLinkedDocumentTypes, template.IncludeLinkedDocumentTypes)
+            .OmitAutoProperties()
+            .Create();
+    }
+
+    [Fact]
     public async Task WhenReprocessed_WithNewLink_PersistsTheLinkOnUpdatePath()
     {
         // Parallel regression case to the notes fix (PR #468). Links is a

@@ -465,19 +465,27 @@ public abstract class EventCompetitionDocumentProcessorBase<TDataContext> : Docu
     }
 
     /// <summary>
-    /// Dedupe-aware variant of <see cref="ProcessNotes"/> for the update path.
-    /// The tracked competition arrives without its Notes navigation populated
+    /// Sync variant of <see cref="ProcessNotes"/> for the update path: the
+    /// persisted notes are made to match ESPN's current notes array. The
+    /// tracked competition arrives without its Notes navigation populated
     /// (per the no-Include rule documented at ProcessInternal), so we query
-    /// the persisted (Type, Headline) tuples directly and only insert notes
-    /// that aren't already there.
+    /// the persisted rows directly, insert the notes that aren't there yet
+    /// and remove the ones ESPN no longer publishes.
     ///
     /// <para>
     /// Natural identity is (Type, Headline) — the DTO carries no other
-    /// identifier. If ESPN ever edits an existing note's headline (vs. adding
-    /// a new note), this treats it as a NEW note and the prior note stays
-    /// in place. Accepted trade-off for v1: a duplicate-ish row beats the
-    /// alternative (missing the update entirely, which is the bug this
-    /// method exists to fix).
+    /// identifier, so an edited headline arrives as one new note plus one
+    /// missing note. Removing the missing one matters: ESPN renames bowl
+    /// sponsors ("Citrus Bowl" became "Ethos Citrus Bowl" in 2026-12), and
+    /// keeping both left two 'event' notes on six bowls. Every matchup query
+    /// joins that note, so those contests came back twice and the league
+    /// schedule sync failed the whole postseason week on a duplicate
+    /// PickemGroupMatchup.
+    /// </para>
+    /// <para>
+    /// An empty or missing notes array is NOT treated as "remove everything":
+    /// it is left alone, as before, so a payload that momentarily omits notes
+    /// cannot wipe them.
     /// </para>
     /// </summary>
     private async Task ProcessNotesOnUpdate(
@@ -494,13 +502,44 @@ public abstract class EventCompetitionDocumentProcessorBase<TDataContext> : Docu
         // competition would trigger EF's optimistic-concurrency check on
         // the collection — same concern documented at the top of
         // ProcessInternal for Competitors.
-        var existingTuples = await _dataContext.Set<CompetitionNote>()
+        var existingNotes = await _dataContext.Set<CompetitionNote>()
             .AsNoTracking()
             .Where(n => n.CompetitionId == competition.Id)
-            .Select(n => new { n.Type, n.Headline })
+            .Select(n => new { n.Id, n.Type, n.Headline })
             .ToListAsync();
 
-        var existingSet = existingTuples
+        var incomingSet = externalDto.Notes
+            .Select(n => (n.Type, n.Headline))
+            .ToHashSet();
+
+        // Only the stale rows are attached, never the whole collection: the
+        // instance this context already tracks if there is one, otherwise a
+        // stub. A sibling update deleting the same stale row first fails
+        // this save with a concurrency exception; the retry no longer sees
+        // the row and succeeds.
+        var notesSet = _dataContext.Set<CompetitionNote>();
+        var removedCount = 0;
+        foreach (var stale in existingNotes.Where(n => !incomingSet.Contains((n.Type, n.Headline))))
+        {
+            var tracked = notesSet.Local.FirstOrDefault(n => n.Id == stale.Id);
+            notesSet.Remove(tracked ?? new CompetitionNote
+            {
+                Id = stale.Id,
+                Type = stale.Type,
+                Headline = stale.Headline,
+                CompetitionId = competition.Id
+            });
+            removedCount++;
+        }
+
+        if (removedCount > 0)
+        {
+            _logger.LogInformation(
+                "Removed {Count} CompetitionNote(s) ESPN no longer publishes. CompetitionId={CompetitionId}",
+                removedCount, competition.Id);
+        }
+
+        var existingSet = existingNotes
             .Select(t => (t.Type, t.Headline))
             .ToHashSet();
 

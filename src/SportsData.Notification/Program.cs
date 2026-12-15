@@ -2,6 +2,8 @@ using FirebaseAdmin;
 
 using Google.Apis.Auth.OAuth2;
 
+using MassTransit;
+
 using SportsData.Core.Common;
 using SportsData.Core.DependencyInjection;
 using SportsData.Core.Processing;
@@ -62,16 +64,15 @@ namespace SportsData.Notification
                 config, builder.Environment.ApplicationName, "Hangfire", defaultPoolSize: 15);
             services.AddDataPersistence<AppDataContext>(config, builder.Environment.ApplicationName, mode, dataPoolSize);
 
+            // Consumers whose class name the API also uses are registered with a
+            // definition that gives them a "notification-" queue. Notification
+            // shares the API broker, so a shared queue name makes the two
+            // services competing consumers and each message reaches only one.
             services.AddMessaging(config, [
-                typeof(ContestOddsUpdatedConsumer),
-                typeof(ContestStartTimeUpdatedConsumer),
-                typeof(PickemGroupCreatedConsumer),
                 typeof(PickemGroupDataPublishedConsumer),
                 typeof(PickemGroupMatchupCreatedConsumer),
                 typeof(PickemGroupMatchupDataPublishedConsumer),
                 typeof(PickemGroupMemberAddedConsumer),
-                typeof(PickemGroupWeekMatchupsGeneratedConsumer),
-                typeof(SeasonPollWeekCreatedConsumer),
                 typeof(UserDataPublishedConsumer),
                 typeof(UserDeletedConsumer),
                 typeof(UserDeviceRegisteredConsumer),
@@ -80,7 +81,14 @@ namespace SportsData.Notification
                 typeof(UserNotificationPreferencesUpdatedConsumer),
                 typeof(UserPickMadeConsumer),
                 typeof(UserPickScoredConsumer)
-            ]);
+            ], x =>
+            {
+                x.AddConsumer<ContestOddsUpdatedConsumer, ContestOddsUpdatedConsumerDefinition>();
+                x.AddConsumer<ContestStartTimeUpdatedConsumer, ContestStartTimeUpdatedConsumerDefinition>();
+                x.AddConsumer<PickemGroupCreatedConsumer, PickemGroupCreatedConsumerDefinition>();
+                x.AddConsumer<PickemGroupWeekMatchupsGeneratedConsumer, PickemGroupWeekMatchupsGeneratedConsumerDefinition>();
+                x.AddConsumer<SeasonPollWeekCreatedConsumer, SeasonPollWeekCreatedConsumerDefinition>();
+            });
 
             // Outbound push is OFF unless the label says otherwise. The Local
             // label carries real Firebase credentials and a prod-restored

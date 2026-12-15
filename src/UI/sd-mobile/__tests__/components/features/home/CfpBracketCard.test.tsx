@@ -29,13 +29,30 @@ jest.mock('expo-router', () => ({
 }));
 
 import { CfpBracketCard } from '@/src/components/features/home/CfpBracketCard';
-import { seasonApi } from '@/src/services/api/seasonApi';
+import { seasonApi, cfpBracketKeys } from '@/src/services/api/seasonApi';
 
 function renderWithProviders(ui: React.ReactElement) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return {
+    client,
+    ...render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>),
+  };
+}
+
+// The card renders nothing while loading too, so an absence check is only
+// meaningful once the bracket query has settled (success or error).
+async function waitForBracketQueryToSettle(client: QueryClient) {
+  await waitFor(() => {
+    // Exact 2026 key: before the season year loads, the hook registers a
+    // disabled query that stays pending forever.
+    const query = client.getQueryCache().find({
+      queryKey: cfpBracketKeys.season('football', 'ncaa', 2026),
+      exact: true,
+    });
+    expect(query?.state.status).toMatch(/^(success|error)$/);
+  });
 }
 
 const team = (seed: number, name: string, extra: Record<string, unknown> = {}) => ({
@@ -160,18 +177,20 @@ describe('CfpBracketCard', () => {
   it('renders nothing when the season has no CFP games', async () => {
     (seasonApi.getCfpBracket as jest.Mock).mockResolvedValue({ data: emptyBracket });
 
-    renderWithProviders(<CfpBracketCard />);
+    const { client } = renderWithProviders(<CfpBracketCard />);
 
-    await waitFor(() => expect(seasonApi.getCfpBracket).toHaveBeenCalled());
+    await waitForBracketQueryToSettle(client);
+    expect(seasonApi.getCfpBracket).toHaveBeenCalled();
     expect(screen.queryByText(/CFP ·/)).toBeNull();
   });
 
   it('renders nothing when the request fails', async () => {
     (seasonApi.getCfpBracket as jest.Mock).mockRejectedValue(new Error('boom'));
 
-    renderWithProviders(<CfpBracketCard />);
+    const { client } = renderWithProviders(<CfpBracketCard />);
 
-    await waitFor(() => expect(seasonApi.getCfpBracket).toHaveBeenCalled());
+    await waitForBracketQueryToSettle(client);
+    expect(seasonApi.getCfpBracket).toHaveBeenCalled();
     expect(screen.queryByText(/CFP ·/)).toBeNull();
   });
 });

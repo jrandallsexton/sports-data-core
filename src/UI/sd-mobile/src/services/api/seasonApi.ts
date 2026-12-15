@@ -29,7 +29,9 @@ export interface CfpBracketTeam {
   slug: string;
   logoUrlDark?: string | null;
   logoUrlLight?: string | null;
-  // Null until the game is final (unplayed games carry 0-0 server-side).
+  // The server sends null until the game is final, so scheduled games never
+  // show 0-0 (the stored scores for unplayed games are 0-0; the Producer
+  // nulls them).
   score?: number | null;
   isWinner: boolean;
 }

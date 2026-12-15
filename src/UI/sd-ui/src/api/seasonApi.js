@@ -17,6 +17,14 @@ const SeasonApi = {
   getSeasonOverview: (seasonYear) =>
     apiClient.get(`/ui/season/${seasonYear}/overview`),
 
+  // College Football Playoff bracket for a season, built server-side from
+  // the season's CFP games (seeds, bowls, scores, winners). Other sports
+  // get an empty bracket.
+  getCfpBracket: (seasonYear, sport = "football", league = "ncaa") =>
+    apiClient.get(`/ui/season/${seasonYear}/cfp-bracket`, {
+      params: { sport, league },
+    }),
+
   // Current-or-upcoming season for a sport, with its phases. Standard endpoint
   // returning raw phase data (TypeCode + dates); the caller interprets it —
   // e.g. the off-season countdown reads the Regular Season (TypeCode 2) phase's

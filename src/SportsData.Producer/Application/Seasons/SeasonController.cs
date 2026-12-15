@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using SportsData.Core.Common;
 using SportsData.Core.Dtos.Canonical;
 using SportsData.Core.Extensions;
+using SportsData.Producer.Application.Seasons.Queries.GetCfpBracket;
 using SportsData.Producer.Application.Seasons.Queries.GetCompletedSeasonWeeks;
 using SportsData.Producer.Application.Seasons.Queries.GetCurrentAndLastSeasonWeeks;
 using SportsData.Producer.Application.Seasons.Queries.GetCurrentSeason;
@@ -24,6 +25,20 @@ public class SeasonController : ControllerBase
     {
         var query = new GetSeasonOverviewQuery(seasonYear);
         var result = await handler.ExecuteAsync(query, cancellationToken);
+        return result.ToActionResult();
+    }
+
+    /// <summary>
+    /// The season's College Football Playoff bracket, built from its CFP
+    /// games. Empty when the season has none.
+    /// </summary>
+    [HttpGet("{seasonYear}/cfp-bracket")]
+    public async Task<ActionResult<CfpBracketDto>> GetCfpBracket(
+        [FromRoute] int seasonYear,
+        [FromServices] IGetCfpBracketQueryHandler handler,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await handler.ExecuteAsync(new GetCfpBracketQuery(seasonYear), cancellationToken);
         return result.ToActionResult();
     }
 

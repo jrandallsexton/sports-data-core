@@ -1,100 +1,125 @@
 import React from "react";
+import { Link } from "react-router-dom";
+import { useTheme } from "../../contexts/ThemeContext";
+import { teamLink } from "../../utils/sportLinks";
 import "./CFPBracket.css";
 
 /**
- * CFP Tournament Bracket Component
- * Displays the 12-team College Football Playoff bracket
- * 
- * Expected data structure:
+ * College Football Playoff bracket, drawn from the server-built bracket
+ * (GET /ui/season/{seasonYear}/cfp-bracket). Games arrive in bracket order
+ * per round, so this component only lays them out: each round is a column
+ * whose games are spaced evenly, which centres every game between the two
+ * games that feed it.
+ *
  * bracket: {
- *   firstRound: [{ seed1, team1, seed2, team2, winner }],
- *   quarterfinals: [{ seed, team, opponent, winner }],
- *   semifinals: [{ team1, team2, winner }],
- *   championship: { team1, team2, winner, location, date }
+ *   firstRound: [game], quarterfinals: [game], semifinals: [game],
+ *   championship: game | null
  * }
+ * game: { contestId, bowlName, startDateUtc, isFinal,
+ *         team1, team2, team1Source, team2Source }
+ * team: { franchiseSeasonId, seed, name, slug, logoUrlDark, logoUrlLight,
+ *         score, isWinner }
+ *
+ * Rounds with no games (the 4-team era has no first round or
+ * quarterfinals) are left out.
  */
-function CFPBracket({ bracket }) {
-  if (!bracket) {
-    return <div className="cfp-bracket-placeholder">Bracket data not available</div>;
-  }
+function CFPBracket({ bracket, seasonYear }) {
+  const { theme } = useTheme();
 
-  const renderTeam = (team, seed) => {
-    if (!team) {
-      return <div className="bracket-team empty">TBD</div>;
-    }
+  if (!bracket) return null;
 
-    return (
-      <div className="bracket-team">
-        <span className="team-seed">{seed}</span>
-        {team.franchiseLogoUrl && (
-          <img 
-            src={team.franchiseLogoUrl} 
-            alt={team.franchiseName}
-            className="bracket-team-logo"
-          />
-        )}
-        <span className="bracket-team-name">{team.franchiseName}</span>
-      </div>
-    );
-  };
+  const rounds = [
+    { key: "first-round", label: "First Round", games: bracket.firstRound || [] },
+    { key: "quarterfinals", label: "Quarterfinals", games: bracket.quarterfinals || [] },
+    { key: "semifinals", label: "Semifinals", games: bracket.semifinals || [] },
+    {
+      key: "championship",
+      label: "Championship",
+      games: bracket.championship ? [bracket.championship] : [],
+    },
+  ].filter((round) => round.games.length > 0);
+
+  if (rounds.length === 0) return null;
 
   return (
-    <div className="cfp-bracket">
-      {/* <h3>College Football Playoff Bracket</h3> */}
-      
-      <div className="bracket-container">
-        {/* First Round */}
-        <div className="bracket-round first-round">
-          <div className="round-label">First Round</div>
-          {bracket.firstRound?.map((matchup, idx) => (
-            <div key={idx} className="bracket-matchup">
-              {renderTeam(matchup.team1, matchup.seed1)}
-              {renderTeam(matchup.team2, matchup.seed2)}
-            </div>
-          ))}
-        </div>
-
-        {/* Quarterfinals */}
-        <div className="bracket-round quarterfinals">
-          <div className="round-label">Quarterfinals</div>
-          {bracket.quarterfinals?.map((matchup, idx) => (
-            <div key={idx} className="bracket-matchup">
-              {renderTeam(matchup.team1, matchup.seed1)}
-              {renderTeam(matchup.team2, matchup.seed2)}
-            </div>
-          ))}
-        </div>
-
-        {/* Semifinals */}
-        <div className="bracket-round semifinals">
-          <div className="round-label">Semifinals</div>
-          {bracket.semifinals?.map((matchup, idx) => (
-            <div key={idx} className="bracket-matchup">
-              {renderTeam(matchup.team1, matchup.seed1)}
-              {renderTeam(matchup.team2, matchup.seed2)}
-            </div>
-          ))}
-        </div>
-
-        {/* Championship */}
-        <div className="bracket-round championship">
-          <div className="round-label">Championship</div>
-          {bracket.championship && (
-            <div className="bracket-matchup">
-              {renderTeam(bracket.championship.team1, bracket.championship.seed1)}
-              {renderTeam(bracket.championship.team2, bracket.championship.seed2)}
-              {bracket.championship.location && (
-                <div className="championship-info">
-                  {bracket.championship.location}
-                  {bracket.championship.date && ` - ${bracket.championship.date}`}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
+    <div
+      className="cfp-bracket"
+      style={{ "--cfp-round-count": rounds.length }}
+      aria-label="College Football Playoff bracket"
+    >
+      {rounds.map((round) => (
+        <section key={round.key} className={`cfp-bracket__round cfp-bracket__round--${round.key}`}>
+          <h4 className="cfp-bracket__round-label">{round.label}</h4>
+          <div className="cfp-bracket__games">
+            {round.games.map((game, index) => (
+              <BracketGame
+                key={game.contestId || `${round.key}-${index}`}
+                game={game}
+                label={game.bowlName || (round.key === "championship" ? "National Championship" : null)}
+                seasonYear={seasonYear}
+                theme={theme}
+              />
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
   );
+}
+
+function BracketGame({ game, label, seasonYear, theme }) {
+  const date = formatDate(game.startDateUtc);
+  const meta = [label, date].filter(Boolean).join(" · ");
+
+  return (
+    <div className={`cfp-game${game.isFinal ? " cfp-game--final" : ""}`}>
+      <BracketTeam team={game.team1} source={game.team1Source} isFinal={game.isFinal} seasonYear={seasonYear} theme={theme} />
+      <BracketTeam team={game.team2} source={game.team2Source} isFinal={game.isFinal} seasonYear={seasonYear} theme={theme} />
+      {meta && <div className="cfp-game__meta">{meta}</div>}
+    </div>
+  );
+}
+
+function BracketTeam({ team, source, isFinal, seasonYear, theme }) {
+  if (!team) {
+    return (
+      <div className="cfp-team cfp-team--tbd">
+        <span className="cfp-team__seed" />
+        <span className="cfp-team__name">{source || "TBD"}</span>
+      </div>
+    );
+  }
+
+  const logoSrc =
+    theme === "dark"
+      ? team.logoUrlDark || team.logoUrlLight
+      : team.logoUrlLight || team.logoUrlDark;
+
+  const outcome = isFinal ? (team.isWinner ? " cfp-team--winner" : " cfp-team--loser") : "";
+
+  return (
+    <div className={`cfp-team${outcome}`} data-testid={`cfp-team-${team.franchiseSeasonId}`}>
+      <span className="cfp-team__seed">{team.seed}</span>
+      <span className="cfp-team__logo" aria-hidden="true">
+        {logoSrc ? <img src={logoSrc} alt="" /> : null}
+      </span>
+      {team.slug ? (
+        <Link to={teamLink(team.slug, seasonYear)} className="cfp-team__name">
+          {team.name}
+        </Link>
+      ) : (
+        <span className="cfp-team__name">{team.name}</span>
+      )}
+      {team.score != null && <span className="cfp-team__score">{team.score}</span>}
+    </div>
+  );
+}
+
+function formatDate(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
 export default CFPBracket;

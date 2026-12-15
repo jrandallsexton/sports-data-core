@@ -5,6 +5,7 @@ import PlayerPickemTeaserCard from "./PlayerPickemTeaserCard";
 import PendingInvitesCard from "./PendingInvitesCard";
 import YourLeaguesCard from "./YourLeaguesCard";
 import RankingsCard from "./RankingsCard";
+import CfpBracketCard from "./CfpBracketCard";
 import JoinableLeaguesCard from "./JoinableLeaguesCard";
 
 /**
@@ -76,6 +77,13 @@ function HomePage() {
           <YourLeaguesCard />
         </section>
       )}
+
+      {/* Tier 2 — CFP bracket during the playoff window (December
+          through the title game). Self-nulls whenever the current NCAA
+          season has no CFP games, which is most of the year. */}
+      <section className="home-tier home-tier--context">
+        <CfpBracketCard />
+      </section>
 
       {/* Tier 2 — current poll Top 10, linking to /app/rankings for the
           full surface. Self-nulls when no poll exists for the current

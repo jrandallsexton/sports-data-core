@@ -79,6 +79,7 @@ using SportsData.Producer.Application.GroupSeasons.Queries.GetFbsGroupSeasonIds;
 using SportsData.Producer.Application.Images;
 using SportsData.Producer.Application.Logos;
 using SportsData.Producer.Application.Scores.Consumers.CompetitorScoreUpdated;
+using SportsData.Producer.Application.Seasons.Queries.GetCfpBracket;
 using SportsData.Producer.Application.Seasons.Queries.GetCompletedSeasonWeeks;
 using SportsData.Producer.Application.Seasons.Queries.GetCurrentAndLastSeasonWeeks;
 using SportsData.Producer.Application.Seasons.Queries.GetCurrentSeason;
@@ -455,6 +456,7 @@ namespace SportsData.Producer.DependencyInjection
             // Season Queries
             services.AddScoped<IGetCurrentSeasonQueryHandler, GetCurrentSeasonQueryHandler>();
             services.AddScoped<IGetSeasonOverviewQueryHandler, GetSeasonOverviewQueryHandler>();
+            services.AddScoped<IGetCfpBracketQueryHandler, GetCfpBracketQueryHandler>();
             services.AddScoped<IGetCurrentSeasonWeekQueryHandler, GetCurrentSeasonWeekQueryHandler>();
             services.AddScoped<IGetCurrentAndLastSeasonWeeksQueryHandler, GetCurrentAndLastSeasonWeeksQueryHandler>();
             services.AddScoped<IGetCompletedSeasonWeeksQueryHandler, GetCompletedSeasonWeeksQueryHandler>();

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 using SportsData.Api.Application.Common.Enums;
+using SportsData.Api.Application.UI.Season.Queries.GetCfpBracket;
 using SportsData.Api.Application.UI.Season.Queries.GetSeasonOverview;
 using SportsData.Core.Common;
 using SportsData.Core.Common.Mapping;
@@ -25,6 +26,20 @@ public class SeasonController : ApiControllerBase
     {
         var mode = ModeMapper.ResolveMode(sport, league);
         var query = new GetSeasonOverviewQuery { SeasonYear = seasonYear, Sport = mode };
+        var result = await handler.ExecuteAsync(query, cancellationToken);
+        return result.ToActionResult();
+    }
+
+    [HttpGet("{seasonYear}/cfp-bracket")]
+    public async Task<ActionResult<CfpBracketDto>> GetCfpBracket(
+        [FromRoute] int seasonYear,
+        [FromQuery] string sport = "football",
+        [FromQuery] string league = "ncaa",
+        [FromServices] IGetCfpBracketQueryHandler handler = default!,
+        CancellationToken cancellationToken = default)
+    {
+        var mode = ModeMapper.ResolveMode(sport, league);
+        var query = new GetCfpBracketQuery { SeasonYear = seasonYear, Sport = mode };
         var result = await handler.ExecuteAsync(query, cancellationToken);
         return result.ToActionResult();
     }

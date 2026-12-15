@@ -4,6 +4,7 @@ import apiWrapper from "../../api/apiWrapper";
 import CFPBracket from "./CFPBracket";
 import { teamLink } from '../../utils/sportLinks';
 import useCurrentSeasonYear from "../../hooks/useCurrentSeasonYear";
+import useCfpBracket from "../../hooks/useCfpBracket";
 import "./RankingsWidget.css";
 
 function RankingsWidget({
@@ -62,6 +63,13 @@ function RankingsWidget({
 
   const activePoll = pollsData && pollsData.length > activeTabIndex ? pollsData[activeTabIndex] : null;
 
+  // The CFP bracket is NCAA football only; other scopes skip the request.
+  const { bracket: cfpBracket } = useCfpBracket(
+    sport === "football" && league === "ncaa" && !seasonLoading ? seasonYear : null,
+    sport,
+    league
+  );
+
   // Generate tab label from poll data
   const getTabLabel = (poll) => {
     return poll.pollName;
@@ -91,7 +99,7 @@ function RankingsWidget({
 
           {/* Active Poll Content */}
           {activePoll && activePoll.entries ? (
-            <div className={`rankings-content ${activePoll.bracket ? 'cfp-layout' : ''}`}>
+            <div className="rankings-content">
               {/* Rankings Table */}
               <div className="rankings-table-container">
                 {[0, 13].map((start, idx) => (
@@ -164,13 +172,11 @@ function RankingsWidget({
                 ))}
               </div>
 
-              {/* CFP bracket renders only from real bracket data. The old
-                  mock seeded ranks 1-12 straight through (not CFP seeding
-                  rules) with a hard-coded championship site/date, so a
-                  ranked list alone never draws one. */}
-              {activePoll.bracket && (
+              {/* The bracket comes from the season's CFP games, not the
+                  poll, so it shows under the CFP poll only. */}
+              {activePoll.pollId === "cfp" && cfpBracket && (
                 <div className="cfp-bracket-container">
-                  <CFPBracket bracket={activePoll.bracket} />
+                  <CFPBracket bracket={cfpBracket} seasonYear={seasonYear} />
                 </div>
               )}
             </div>

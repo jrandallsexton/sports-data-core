@@ -1,0 +1,50 @@
+/* CfpBracketCard — Tier 2 playoff bracket. Same card family and width
+   as RankingsCard (eyebrow header, accent link); the four bracket
+   columns fit at about 195px each and scroll sideways below that. */
+.cfp-bracket-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--accent-subtle);
+  border-radius: 14px;
+  box-shadow: var(--shadow-md);
+  padding: 1rem 1.25rem;
+  max-width: 880px;
+  box-sizing: border-box;
+  margin: 0 auto;
+  color: var(--text-primary);
+}
+
+.cfp-bracket-card__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.cfp-bracket-card__eyebrow {
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+}
+
+.cfp-bracket-card__full {
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.12s ease;
+}
+
+.cfp-bracket-card__full:hover,
+.cfp-bracket-card__full:focus-visible {
+  color: var(--accent-hover);
+  text-decoration: underline;
+}
+
+.cfp-bracket-card__full:focus-visible {
+  outline: 2px solid var(--accent-hover);
+  outline-offset: 2px;
+  border-radius: 4px;
+}

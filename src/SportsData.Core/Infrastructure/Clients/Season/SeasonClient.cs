@@ -18,6 +18,7 @@ public interface IProvideSeasons : IProvideHealthChecks
 {
     Task<Result<SeasonOverviewDto>> GetSeasonOverview(int seasonYear, CancellationToken ct = default);
     Task<Result<CurrentSeasonDto>> GetCurrentSeason(CancellationToken ct = default);
+    Task<Result<CfpBracketDto>> GetCfpBracket(int seasonYear, CancellationToken ct = default);
     Task<Result<FranchiseSeasonPollDto>> GetPollBySeasonWeekId(Guid seasonWeekId, string pollSlug, CancellationToken ct = default);
     Task<Result<CanonicalSeasonWeekDto>> GetCurrentSeasonWeek(CancellationToken ct = default);
     Task<Result<List<CanonicalSeasonWeekDto>>> GetCurrentAndLastSeasonWeeks(CancellationToken ct = default);
@@ -50,6 +51,24 @@ public class SeasonClient : ClientBase, IProvideSeasons
             overview => overview,
             default!,
             "Season overview",
+            ResultStatus.NotFound,
+            ct);
+    }
+
+    public async Task<Result<CfpBracketDto>> GetCfpBracket(int seasonYear, CancellationToken ct = default)
+    {
+        if (seasonYear <= 0)
+        {
+            return new Failure<CfpBracketDto>(
+                default!,
+                ResultStatus.BadRequest,
+                [new ValidationFailure("seasonYear", "Season year must be a positive integer")]);
+        }
+
+        return await GetAsync<CfpBracketDto>(
+            $"seasons/{seasonYear}/cfp-bracket",
+            default!,
+            "CFP bracket",
             ResultStatus.NotFound,
             ct);
     }

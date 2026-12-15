@@ -90,6 +90,7 @@ GET    /ui/rankings/{seasonYear}                                       [Authoriz
 GET    /ui/rankings/{seasonYear}/week/{week}                           [Authorize]
 GET    /ui/rankings/{seasonYear}/week/{week}/poll/{poll}               [Authorize]
 GET    /ui/results/sport/{sport}/league/{league}/{seasonYear}          [AllowAnonymous]
+GET    /ui/season/{seasonYear}/cfp-bracket                             [Authorize]
 GET    /ui/season/{seasonYear}/overview                                [Authorize]
 GET    /ui/teamcard/sport/{sport}/league/{league}/team/{slug}/{seasonYear} (none)
 GET    /ui/teamcard/sport/{sport}/league/{league}/team/{slug}/{seasonYear}/finalized-games (none)

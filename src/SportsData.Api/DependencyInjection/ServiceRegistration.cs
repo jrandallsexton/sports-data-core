@@ -59,6 +59,7 @@ using SportsData.Api.Application.UI.Messageboard.Commands.ToggleReaction;
 using SportsData.Api.Application.UI.Messageboard.Queries.GetReplies;
 using SportsData.Api.Application.UI.Messageboard.Queries.GetThreads;
 using SportsData.Api.Application.UI.Messageboard.Queries.GetThreadsByUserGroups;
+using SportsData.Api.Application.UI.Season.Queries.GetCfpBracket;
 using SportsData.Api.Application.UI.Season.Queries.GetSeasonOverview;
 using SportsData.Api.Application.UI.Picks.Commands.SubmitPick;
 using SportsData.Api.Application.UI.Picks.Queries.GetPickAccuracyByWeek;
@@ -361,6 +362,7 @@ namespace SportsData.Api.DependencyInjection
 
             // Season Queries
             services.AddScoped<IGetSeasonOverviewQueryHandler, GetSeasonOverviewQueryHandler>();
+            services.AddScoped<IGetCfpBracketQueryHandler, GetCfpBracketQueryHandler>();
 
             // Leaderboard Queries
             services.AddScoped<IGetLeaderboardQueryHandler, GetLeaderboardQueryHandler>();

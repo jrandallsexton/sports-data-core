@@ -9,6 +9,8 @@ import { useColorScheme } from '@/src/lib/theme/ThemeContext';
 import { getTheme } from '@/constants/Colors';
 import { rankingsApi, rankingsKeys, type RankingsPoll } from '@/src/services/api/rankingsApi';
 import { useCurrentSeasonYear } from '@/src/hooks/useCurrentSeasonYear';
+import { useCfpBracket } from '@/src/hooks/useCfpBracket';
+import { CfpBracket } from '@/src/components/features/cfp/CfpBracket';
 
 /**
  * Full rankings screen — every poll as a tab, all 25 entries. Web parity
@@ -62,6 +64,14 @@ export default function RankingsScreen() {
 
   const polls: RankingsPoll[] = data ?? [];
   const activePoll = polls.find((p) => p.pollId === activePollId) ?? polls[0];
+
+  // The CFP bracket is built from the season's playoff games, not the poll,
+  // so it shows under the CFP poll only (web parity: RankingsWidget).
+  const { bracket } = useCfpBracket(
+    isSupported ? (seasonYear ?? null) : null,
+    sport ?? 'football',
+    league ?? 'ncaa'
+  );
 
   const openTeam = (slug: string) => {
     router.push({
@@ -117,6 +127,21 @@ export default function RankingsScreen() {
                 );
               })}
             </View>
+
+            {activePoll?.pollId === 'cfp' && bracket && seasonYear != null && (
+              <View
+                style={[
+                  styles.card,
+                  styles.bracketCard,
+                  { backgroundColor: theme.card, borderColor: theme.border },
+                ]}
+              >
+                <Text style={[styles.bracketTitle, { color: theme.tint }]}>
+                  COLLEGE FOOTBALL PLAYOFF
+                </Text>
+                <CfpBracket bracket={bracket} seasonYear={seasonYear} />
+              </View>
+            )}
 
             {activePoll && (
               <View
@@ -212,6 +237,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 6,
+  },
+  bracketCard: {
+    paddingVertical: 12,
+    marginBottom: 12,
+  },
+  bracketTitle: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1.5,
+    marginBottom: 8,
   },
   row: {
     flexDirection: 'row',

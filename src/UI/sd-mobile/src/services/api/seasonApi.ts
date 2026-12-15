@@ -20,6 +20,50 @@ export interface CurrentSeason {
 
 export const REGULAR_SEASON_TYPE_CODE = 2;
 
+// Matches SportsData.Core.Dtos.Canonical.CfpBracketTeamDto.
+export interface CfpBracketTeam {
+  franchiseSeasonId: string;
+  seed: number;
+  name: string;
+  abbreviation: string;
+  slug: string;
+  logoUrlDark?: string | null;
+  logoUrlLight?: string | null;
+  // Null until the game is final (unplayed games carry 0-0 server-side).
+  score?: number | null;
+  isWinner: boolean;
+}
+
+// Matches SportsData.Core.Dtos.Canonical.CfpBracketGameDto. team1 is the top
+// slot in bracket order; a null team is TBD, labelled by its source
+// ("Winner 8/9") when the server knows it.
+export interface CfpBracketGame {
+  contestId: string;
+  bowlName?: string | null;
+  startDateUtc: string;
+  isFinal: boolean;
+  team1?: CfpBracketTeam | null;
+  team2?: CfpBracketTeam | null;
+  team1Source?: string | null;
+  team2Source?: string | null;
+}
+
+// Matches SportsData.Core.Dtos.Canonical.CfpBracketDto. Each round's games
+// are already in bracket order; empty rounds and a null championship mean
+// the season has no CFP games (yet).
+export interface CfpBracket {
+  seasonYear: number;
+  firstRound: CfpBracketGame[];
+  quarterfinals: CfpBracketGame[];
+  semifinals: CfpBracketGame[];
+  championship?: CfpBracketGame | null;
+}
+
+export const cfpBracketKeys = {
+  season: (sport: string, league: string, seasonYear: number) =>
+    ['season', 'cfp-bracket', sport, league, seasonYear] as const,
+};
+
 /**
  * Canonical react-query keys for current-season lookups. Every consumer
  * MUST use these — the off-season countdown and useCurrentSeasonYear
@@ -52,4 +96,12 @@ export const seasonApi = {
   // route segments, e.g. ('football','ncaa').
   getCurrentSeason: (sport: string, league: string) =>
     apiClient.get<CurrentSeason>(`/api/${sport}/${league}/seasons/current`),
+
+  // GET /ui/season/{seasonYear}/cfp-bracket — the College Football Playoff
+  // bracket built server-side from the season's CFP games. Other sports get
+  // an empty bracket.
+  getCfpBracket: (seasonYear: number, sport = 'football', league = 'ncaa') =>
+    apiClient.get<CfpBracket>(
+      `/ui/season/${seasonYear}/cfp-bracket?sport=${sport}&league=${league}`
+    ),
 };

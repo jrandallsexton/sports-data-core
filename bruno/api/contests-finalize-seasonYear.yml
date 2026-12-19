@@ -1,0 +1,29 @@
+info:
+  name: contests-finalize-seasonYear
+  type: http
+  seq: 49
+
+http:
+  method: POST
+  url: "{{baseUrlApi}}/api/ops/producer/football/ncaa/contests/finalize"
+  headers:
+    - name: X-Admin-Token
+      value: "{{X-Admin-Token}}"
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |
+      {
+        "sport": 2,
+        "seasonYear": 2000,
+        "reprocessEnriched": false
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

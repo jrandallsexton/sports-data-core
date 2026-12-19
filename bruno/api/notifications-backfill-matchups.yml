@@ -1,7 +1,7 @@
 info:
   name: notifications-backfill-matchups
   type: http
-  seq: 38
+  seq: 32
 
 http:
   method: POST

@@ -1,7 +1,7 @@
 info:
   name: athletes-source-statistics
   type: http
-  seq: 47
+  seq: 41
 
 # 2025 season-stats backfill: fans out one type-scoped statistics
 # DocumentRequested per ACTIVE athlete rostered in the seasonYear in the
@@ -33,3 +33,4 @@ settings:
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+  forwardAuthorizationHeader: true

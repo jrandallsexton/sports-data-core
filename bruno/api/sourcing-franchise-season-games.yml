@@ -1,0 +1,34 @@
+info:
+  name: sourcing-franchise-season-games
+  type: http
+  seq: 52
+
+http:
+  method: POST
+  url: "{{baseUrlApi}}/api/football/ncaa/franchises/seasons/2010/source"
+  headers:
+    - name: X-Admin-Token
+      value: "{{X-Admin-Token}}"
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |
+      {
+        "includeLinkedDocumentTypes": [
+          "Event",
+          "EventCompetitionStatus",
+          "EventCompetitionCompetitor",
+          "EventCompetitionCompetitorScore",
+          "EventCompetitionCompetitorLineScore",
+          "EventCompetitionPlay"
+        ]
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -1,7 +1,7 @@
 info:
   name: resourceIndex-process
   type: http
-  seq: 42
+  seq: 36
 
 http:
   method: POST

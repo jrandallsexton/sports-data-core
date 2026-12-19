@@ -1,7 +1,7 @@
 info:
   name: franchise-season-source
   type: http
-  seq: 51
+  seq: 46
 
 http:
   method: POST

@@ -1,7 +1,7 @@
 info:
   name: matchups-refresh-week
   type: http
-  seq: 48
+  seq: 43
 
 # Re-runs the matchup scheduler over an already-generated week so the record
 # snapshots on PickemGroupMatchup (wins/losses/conference records, ranks,

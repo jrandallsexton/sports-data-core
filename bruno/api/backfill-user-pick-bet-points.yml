@@ -1,7 +1,7 @@
 info:
   name: backfill-user-pick-bet-points
   type: http
-  seq: 53
+  seq: 48
 
 http:
   method: POST

@@ -1,7 +1,7 @@
 info:
   name: metricbot-run-week
   type: http
-  seq: 21
+  seq: 26
 
 http:
   method: POST
@@ -19,3 +19,4 @@ settings:
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+  forwardAuthorizationHeader: true

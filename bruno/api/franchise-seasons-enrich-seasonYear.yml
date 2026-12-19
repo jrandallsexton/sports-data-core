@@ -1,0 +1,19 @@
+info:
+  name: franchise-seasons-enrich-seasonYear
+  type: http
+  seq: 51
+
+http:
+  method: POST
+  url: "{{baseUrlApi}}/api/ops/producer/football/ncaa/franchise-seasons/seasonYear/2001/enrich"
+  headers:
+    - name: X-Admin-Token
+      value: "{{X-Admin-Token}}"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

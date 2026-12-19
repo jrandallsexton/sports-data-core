@@ -1,7 +1,7 @@
 info:
   name: metrics-recompute-phase2-franchise-seasons
   type: http
-  seq: 21
+  seq: 27
 
 # PHASE 2 of the metrics recompute campaign — run ONLY after phase 1's
 # gates pass (docs/audit/competition-metrics-formula-audit.md): the
@@ -21,3 +21,4 @@ settings:
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+  forwardAuthorizationHeader: true

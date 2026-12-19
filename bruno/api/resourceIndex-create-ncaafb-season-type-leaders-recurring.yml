@@ -1,7 +1,7 @@
 info:
   name: resourceIndex-create-ncaafb-season-type-leaders-recurring
   type: http
-  seq: 46
+  seq: 40
 
 http:
   method: POST
@@ -31,3 +31,4 @@ settings:
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+  forwardAuthorizationHeader: true

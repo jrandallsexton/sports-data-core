@@ -1,7 +1,7 @@
 info:
   name: matchups-audit-records
   type: http
-  seq: 49
+  seq: 44
 
 # Recomputes PickemGroupMatchup record snapshots from prior finalized outcomes,
 # correcting only rows that differ.

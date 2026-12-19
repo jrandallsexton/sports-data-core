@@ -1,7 +1,7 @@
 info:
   name: resourceIndex-create-ncaafb-rankings
   type: http
-  seq: 41
+  seq: 35
 
 http:
   method: POST
@@ -31,3 +31,4 @@ settings:
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+  forwardAuthorizationHeader: true

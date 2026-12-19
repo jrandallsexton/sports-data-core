@@ -1,7 +1,7 @@
 info:
   name: metrics-recompute-phase1-competitions
   type: http
-  seq: 20
+  seq: 22
 
 http:
   method: POST
@@ -15,3 +15,4 @@ settings:
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+  forwardAuthorizationHeader: true

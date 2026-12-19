@@ -1,7 +1,7 @@
 info:
   name: franchise-season-enrich
   type: http
-  seq: 50
+  seq: 45
 
 http:
   method: POST

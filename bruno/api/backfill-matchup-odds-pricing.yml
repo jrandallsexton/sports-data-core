@@ -1,7 +1,7 @@
 info:
   name: backfill-matchup-odds-pricing
   type: http
-  seq: 52
+  seq: 47
 
 http:
   method: POST

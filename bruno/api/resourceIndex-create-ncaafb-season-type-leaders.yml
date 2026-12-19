@@ -1,7 +1,7 @@
 info:
   name: resourceIndex-create-ncaafb-season-type-leaders
   type: http
-  seq: 45
+  seq: 39
 
 # One-shot season-type leaders registration (DocumentType 71).
 # Edit the seasonYear AND the two spots in the ref (seasons/{year}/types/{2|3})
@@ -37,3 +37,4 @@ settings:
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+  forwardAuthorizationHeader: true

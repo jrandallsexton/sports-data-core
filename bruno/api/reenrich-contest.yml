@@ -1,11 +1,11 @@
 info:
   name: reenrich-contest
   type: http
-  seq: 30
+  seq: 29
 
 http:
   method: POST
-  url: "{{baseUrlApi}}/api/ops/producer/football/ncaa/contests/76d9f847-30fd-0e8b-fcdf-39109452a9a3/admin/reenrich"
+  url: "{{baseUrlApi}}/api/ops/producer/football/ncaa/contests/{{contestId}}/admin/reenrich"
   headers:
     - name: X-Admin-Token
       value: "{{X-Admin-Token}}"
@@ -19,6 +19,7 @@ settings:
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+  forwardAuthorizationHeader: true
 
 docs: |
   Re-runs Producer contest enrichment through the API ops proxy
